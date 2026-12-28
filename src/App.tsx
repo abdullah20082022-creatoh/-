@@ -1,19 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  CarFront,
-  ChevronDown,
-  ChevronUp,
-  Eye,
-  Lightbulb,
-  MapPin,
-  Moon,
-  Sun,
-  Volume2,
-  VolumeX,
+  CarFront, ChevronDown, ChevronUp, Eye, Lightbulb, MapPin, Moon, Sun,
+  Volume2, VolumeX, X,
 } from 'lucide-react';
 import { Minimap } from './components/Minimap';
 import { TaizGameEngine } from './game/engine';
 import { CameraMode, HudSnapshot, LandmarkId } from './game/types';
+import { listGarageEntries } from './game/garage';
 
 const INITIAL_HUD: HudSnapshot = {
   controlMode: 'driving',
@@ -35,15 +28,11 @@ const INITIAL_HUD: HudSnapshot = {
   hudVisible: true,
   isNightDim: false,
   minimap: {
-    playerX: 2,
-    playerZ: -34,
-    playerYaw: 0,
-    vehicleX: 0,
-    vehicleZ: -34,
-    vehicleYaw: 0,
-    inVehicle: true,
-    mode: 'driving',
+    playerX: 2, playerZ: -34, playerYaw: 0,
+    vehicleX: 0, vehicleZ: -34, vehicleYaw: 0,
+    inVehicle: true, mode: 'driving',
   },
+  selectedVehicleId: 'shas-2026',
 };
 
 const CAMERA_OPTIONS: Array<{ id: CameraMode; label: string }> = [
@@ -65,12 +54,19 @@ function formatGear(gear: number): string {
   return `D${gear}`;
 }
 
+function colorToCss(hex: number): string {
+  return `#${hex.toString(16).padStart(6, '0')}`;
+}
+
 export default function App() {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const engineRef = useRef<TaizGameEngine | null>(null);
   const [hud, setHud] = useState<HudSnapshot>(INITIAL_HUD);
   const [dockOpen, setDockOpen] = useState(true);
   const [placesOpen, setPlacesOpen] = useState(false);
+  const [garageOpen, setGarageOpen] = useState(false);
+
+  const garageEntries = useMemo(() => listGarageEntries(), []);
 
   useEffect(() => {
     const el = mountRef.current;
@@ -85,15 +81,17 @@ export default function App() {
 
   const rpmPct = Math.max(0, Math.min(100, ((hud.rpm - 750) / 5400) * 100));
 
+  const selectVehicle = (id: string) => {
+    engineRef.current?.setVehicle(id);
+    setGarageOpen(false);
+  };
+
   return (
     <div className="relative w-full h-full overflow-hidden bg-[#0b0e13] text-stone-100">
-      {/* Isolated WebGL Viewport Container */}
       <div ref={mountRef} className="absolute inset-0 w-full h-full cursor-grab active:cursor-grabbing" />
 
-      {/* Minimal Top Bar */}
       {hud.hudVisible && (
         <header className="pointer-events-none absolute top-4 left-4 right-4 z-10 flex items-start justify-between gap-4">
-          {/* Top-Left: Clean Brand + Quiet Unboxed Location Metadata */}
           <div className="pointer-events-auto rounded-xl bg-[#0e1218]/82 border border-white/12 px-4 py-2.5 shadow-lg">
             <h1 className="font-display text-lg font-bold tracking-tight text-stone-50 leading-none whitespace-nowrap">
               Taiz Drive
@@ -107,7 +105,6 @@ export default function App() {
             </div>
           </div>
 
-          {/* Top-Right: Minimap + Quick Audio/Lighting Icons */}
           <div className="pointer-events-auto flex flex-col items-end gap-2">
             <Minimap data={hud.minimap} />
             <div className="flex items-center gap-1.5">
@@ -133,7 +130,6 @@ export default function App() {
         </header>
       )}
 
-      {/* GTA-Style Enter Prompt when On-Foot near Shas */}
       {hud.hudVisible && hud.controlMode === 'onfoot' && hud.nearVehicle && (
         <div className="pointer-events-auto absolute bottom-28 left-1/2 -translate-x-1/2 z-20">
           <button
@@ -142,12 +138,11 @@ export default function App() {
             className="flex items-center gap-2 rounded-lg bg-amber-500 px-4 py-2 text-sm font-semibold text-stone-950 shadow-lg hover:bg-amber-400 transition-colors whitespace-nowrap"
           >
             <CarFront className="w-4 h-4" />
-            <span>Enter Shas (F)</span>
+            <span>Enter Vehicle (F)</span>
           </button>
         </div>
       )}
 
-      {/* Bottom-Left: Speedometer & Shas Readout (Driving) or On-Foot Indicator */}
       {hud.hudVisible && (
         <div className="pointer-events-none absolute bottom-5 left-4 z-10 hidden sm:block">
           {hud.controlMode === 'driving' ? (
@@ -163,8 +158,6 @@ export default function App() {
                   {formatGear(hud.gear)}
                 </span>
               </div>
-
-              {/* RPM Progress Bar */}
               <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
                 <div
                   className="h-full transition-all duration-75"
@@ -174,7 +167,6 @@ export default function App() {
                   }}
                 />
               </div>
-
               <div className="mt-2 flex items-center justify-between text-[11px] text-stone-300">
                 <span className="truncate">{hud.vehicleArabicName}</span>
                 <span className="font-mono-num text-stone-400">{hud.rpm} rpm</span>
@@ -185,7 +177,7 @@ export default function App() {
                 </span>
                 <span aria-hidden="true">·</span>
                 <span className={hud.handbrake ? 'text-red-400 font-semibold' : ''}>
-                  {hud.handbrake ? 'Brake' : '4WD'}
+                  {hud.handbrake ? 'Brake' : 'Ready'}
                 </span>
               </div>
             </div>
@@ -200,7 +192,6 @@ export default function App() {
         </div>
       )}
 
-      {/* Mobile Touch Controls (Shown only on small screens) */}
       {hud.hudVisible && (
         <div className="pointer-events-none absolute inset-x-3 bottom-24 z-10 flex items-end justify-between md:hidden">
           <div className="pointer-events-auto flex items-center gap-2">
@@ -210,18 +201,14 @@ export default function App() {
               onPointerUp={() => engineRef.current?.setTouchInput({ steerAnalog: null })}
               onPointerLeave={() => engineRef.current?.setTouchInput({ steerAnalog: null })}
               className="w-12 h-12 rounded-xl bg-[#0e1218]/80 border border-white/15 text-lg font-bold text-stone-100 active:bg-amber-500 active:text-stone-950"
-            >
-              ‹
-            </button>
+            >‹</button>
             <button
               type="button"
               onPointerDown={() => engineRef.current?.setTouchInput({ steerAnalog: 1 })}
               onPointerUp={() => engineRef.current?.setTouchInput({ steerAnalog: null })}
               onPointerLeave={() => engineRef.current?.setTouchInput({ steerAnalog: null })}
               className="w-12 h-12 rounded-xl bg-[#0e1218]/80 border border-white/15 text-lg font-bold text-stone-100 active:bg-amber-500 active:text-stone-950"
-            >
-              ›
-            </button>
+            >›</button>
           </div>
           <div className="pointer-events-auto flex items-center gap-2">
             <button
@@ -230,23 +217,18 @@ export default function App() {
               onPointerUp={() => engineRef.current?.setTouchInput({ brakeAnalog: null })}
               onPointerLeave={() => engineRef.current?.setTouchInput({ brakeAnalog: null })}
               className="w-12 h-12 rounded-xl bg-red-900/80 border border-red-400/30 text-xs font-semibold text-red-100 active:bg-red-500"
-            >
-              BRK
-            </button>
+            >BRK</button>
             <button
               type="button"
               onPointerDown={() => engineRef.current?.setTouchInput({ throttleAnalog: 1 })}
               onPointerUp={() => engineRef.current?.setTouchInput({ throttleAnalog: null })}
               onPointerLeave={() => engineRef.current?.setTouchInput({ throttleAnalog: null })}
               className="w-14 h-12 rounded-xl bg-amber-500/90 border border-amber-300/40 text-xs font-bold text-stone-950 active:bg-amber-400"
-            >
-              GAS
-            </button>
+            >GAS</button>
           </div>
         </div>
       )}
 
-      {/* Unified Collapsible Bottom Control Dock (Zero Viewport Occlusion) */}
       <div className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-1.5 max-w-[96vw]">
         {hud.hudVisible && placesOpen && dockOpen && (
           <div className="pointer-events-auto flex items-center gap-1 rounded-xl bg-[#0e1218]/92 border border-white/12 p-1.5 shadow-xl">
@@ -260,9 +242,7 @@ export default function App() {
                   setPlacesOpen(false);
                 }}
                 className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-stone-200 hover:bg-amber-500 hover:text-stone-950 transition-colors whitespace-nowrap"
-              >
-                {lm.label}
-              </button>
+              >{lm.label}</button>
             ))}
           </div>
         )}
@@ -285,7 +265,6 @@ export default function App() {
 
         {hud.hudVisible && dockOpen && (
           <div className="pointer-events-auto flex items-center gap-1.5 rounded-xl bg-[#0e1218]/88 border border-white/12 px-2 py-1.5 shadow-xl overflow-x-auto max-w-[94vw]">
-            {/* Enter / Exit Vehicle (F) */}
             <button
               type="button"
               onClick={() => engineRef.current?.toggleEnterExit()}
@@ -304,7 +283,6 @@ export default function App() {
 
             <div className="h-5 w-px bg-white/12 shrink-0" />
 
-            {/* Camera Modes (C) */}
             <div className="flex items-center gap-0.5 rounded-lg bg-white/5 p-0.5 shrink-0">
               {CAMERA_OPTIONS.map((cam) => {
                 const active = hud.cameraMode === cam.id && hud.controlMode === 'driving';
@@ -314,20 +292,15 @@ export default function App() {
                     type="button"
                     onClick={() => engineRef.current?.setCameraMode(cam.id)}
                     className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap ${
-                      active
-                        ? 'bg-stone-100 text-stone-950'
-                        : 'text-stone-300 hover:text-stone-50 hover:bg-white/8'
+                      active ? 'bg-stone-100 text-stone-950' : 'text-stone-300 hover:text-stone-50 hover:bg-white/8'
                     }`}
-                  >
-                    {cam.label}
-                  </button>
+                  >{cam.label}</button>
                 );
               })}
             </div>
 
             <div className="h-5 w-px bg-white/12 shrink-0" />
 
-            {/* Headlights (L) */}
             <button
               type="button"
               onClick={() => engineRef.current?.toggleHeadlights()}
@@ -341,16 +314,12 @@ export default function App() {
               <span>Lights</span>
             </button>
 
-            {/* Horn (H) */}
             <button
               type="button"
               onClick={() => engineRef.current?.soundHorn()}
               className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-stone-300 hover:bg-white/8 transition-colors whitespace-nowrap shrink-0"
-            >
-              Horn
-            </button>
+            >Horn</button>
 
-            {/* Quick Locations */}
             <button
               type="button"
               onClick={() => setPlacesOpen((prev) => !prev)}
@@ -362,7 +331,15 @@ export default function App() {
               <span>Places</span>
             </button>
 
-            {/* Zen / Hide HUD (V) */}
+            <button
+              type="button"
+              onClick={() => setGarageOpen(true)}
+              className="flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-stone-300 hover:bg-white/8 transition-colors whitespace-nowrap shrink-0"
+            >
+              <CarFront className="w-3.5 h-3.5" />
+              <span>Garage</span>
+            </button>
+
             <button
               type="button"
               onClick={() => engineRef.current?.toggleHudVisible()}
@@ -375,11 +352,69 @@ export default function App() {
         )}
       </div>
 
-      {/* Subtle Keyboard Hint (Bottom-Right) */}
       {hud.hudVisible && (
         <div className="pointer-events-none absolute bottom-5 right-4 z-10 hidden lg:block text-right text-[11px] text-stone-300/80">
           <div>WASD Drive · Space Drift · Drag Mouse Look</div>
           <div className="mt-0.5">F Exit/Enter · C Camera · L Lights · T Sunset</div>
+        </div>
+      )}
+
+      {garageOpen && (
+        <div className="absolute inset-0 z-40 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-3xl max-h-[86vh] overflow-hidden rounded-2xl bg-[#0e1218] border border-white/15 shadow-2xl flex flex-col">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-white/10">
+              <div>
+                <div className="font-display text-lg font-bold text-stone-50">Garage</div>
+                <div className="text-xs text-stone-400">Choose from 13 detailed Toyota models</div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setGarageOpen(false)}
+                className="rounded-lg p-1.5 text-stone-300 hover:bg-white/10"
+                aria-label="Close garage"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="overflow-y-auto p-4 grid gap-2 sm:grid-cols-2">
+              {garageEntries.map(({ spec, displayLabel, stats }) => {
+                const selected = hud.selectedVehicleId === spec.id;
+                return (
+                  <button
+                    key={spec.id}
+                    type="button"
+                    onClick={() => selectVehicle(spec.id)}
+                    className={`text-left rounded-xl border p-3 transition-colors ${
+                      selected
+                        ? 'border-amber-400/60 bg-amber-500/10'
+                        : 'border-white/10 bg-white/3 hover:bg-white/8'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span
+                          className="inline-block w-4 h-4 rounded-full border border-white/30 shrink-0"
+                          style={{ backgroundColor: colorToCss(spec.color) }}
+                        />
+                        <span className="font-display text-sm font-semibold text-stone-50 truncate">
+                          {displayLabel}
+                        </span>
+                      </div>
+                      <span className="text-[10px] font-semibold uppercase tracking-wide text-amber-300 shrink-0">
+                        {stats.cls}
+                      </span>
+                    </div>
+                    <div className="mt-1 text-xs text-stone-300 truncate">{spec.arabicName}</div>
+                    <div className="mt-2 grid grid-cols-3 gap-1 text-[10px] text-stone-400">
+                      <span>{stats.speedKmh} km/h</span>
+                      <span>{stats.weightKg} kg</span>
+                      <span>{stats.drive}</span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
       )}
     </div>
