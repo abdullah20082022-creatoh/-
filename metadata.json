@@ -1,0 +1,6 @@
+{
+  "name": "Taiz Drive",
+  "description": "3D open-world driving and on-foot exploration game set in Taiz, Yemen featuring Jamal Street, Al-Qahira Castle, Jabal Sabir, and the 2026 Toyota Land Cruiser Shas.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
