@@ -5,6 +5,9 @@ export type SurfaceType = 'asphalt' | 'dirt' | 'rock' | 'sand' | 'grass';
 
 export type LandmarkId = 'jamal' | 'castle' | 'sabir' | 'trail';
 
+/** ADDITIVE: vehicle class drives silhouette, handling feel, and UI grouping. */
+export type VehicleClass = 'pickup' | 'suv' | 'sedan' | 'hybrid';
+
 export interface LandmarkInfo {
   id: LandmarkId;
   name: string;
@@ -53,6 +56,14 @@ export interface VehicleSpec {
   chassisLength: number;
   chassisHeight: number;
   driverDoorOffset: { x: number; z: number };
+
+  // ADDITIVE fields (safe for any caller that doesn't read them)
+  vehicleClass?: VehicleClass;
+  weightKg?: number;
+  driveType?: '4WD' | 'FWD' | 'RWD' | 'AWD';
+  modelLabel?: string;
+  /** Hex colour for secondary accents (roof, badging, calipers). Optional. */
+  accentColor?: number;
 }
 
 export interface VehicleState {
@@ -133,6 +144,9 @@ export interface HudSnapshot {
   hudVisible: boolean;
   isNightDim: boolean;
   minimap: MinimapData;
+
+  // ADDITIVE
+  selectedVehicleId: string;
 }
 
 export interface InputState {
@@ -144,7 +158,6 @@ export interface InputState {
   sprint: boolean;
   jump: boolean;
   horn: boolean;
-  // Touch / analog overrides (-1..1 or 0..1)
   steerAnalog: number | null;
   throttleAnalog: number | null;
   brakeAnalog: number | null;
